@@ -1,40 +1,41 @@
 const DC=require('../src/js/engine.js'),assert=require('assert');
-// 4x3 of coins (new cards are coins too), hero at cell 5. An even width means no middle square,
-// so the clockwise middle refill never moves the test's rats.
+// 4x3 of coins (new cards are coins too), hero at cell 5. The hero bounces between 5 and 4 (left/right).
+// Leaving 5 for 4 is the normal slide, and stepping back 4 -> 5 refills 4 from square 8 (clockwise),
+// so neither move touches the rat in corner 0 or the squares it bites (1 and 4).
 function mk(){const S=DC.newGame({id:1,w:4,h:3,heroHP:60,ramp:12,cap:4,weights:{coin:1}},7,{powers:[]});S.grid=S.grid.map(()=>({uid:++S.uid,type:'coin',kind:'gold',v:1}));S.hero.pos=5;S.grid[5]=null;return S;}
 const rat=(S,v)=>({uid:++S.uid,type:'rat',kind:'monster',v:v,t:0});
 const rats=S=>S.grid.filter(c=>c&&c.type==='rat');
 
-// Column 1 bounces up and down (5 <-> 1); the rat in corner 0 never moves.
+// Row 1 bounces left and right (5 <-> 4); the rat in corner 0 never moves.
 let S=mk(); let r=rat(S,2); S.grid[0]=r;
-DC.move(S,0); // hero 5 -> 1: the rat's starting square is noted
-DC.move(S,2); DC.move(S,0); // still for 2 turns: no rat yet
+DC.move(S,3); // hero 5 -> 4: the rat's starting square is noted
+DC.move(S,1); DC.move(S,3); // still for 2 turns: no rat yet
 assert.strictEqual(rats(S).length,1,'no breeding before 3 still turns');
-DC.move(S,2); // hero 1 -> 5: 3rd still turn, bites 1 or 4 (coins of 1, so they die and become rats)
+DC.move(S,1); // hero 4 -> 5: 3rd still turn, bites 1 or 4 (coins of 1, so they die and become rats)
 assert.strictEqual(rats(S).length,2,'breeds after 3 still turns');
 const kid=rats(S).find(c=>c!==r); const kp=S.grid.indexOf(kid);
 assert(kp===1||kp===4,'into a neighbouring square'); assert.strictEqual(kid.v,2,'same strength'); assert.strictEqual(r.t,0,'count resets');
 console.log('ok rat breeds after 3 still turns');
 
-// Never into the hero's square: hero sits at 1, so the only choice is 4.
+// Never into the hero's square: hero sits at 4, so the only choice is 1.
 for(let seed=0;seed<20;seed++){
   S=mk(); S.rng=(()=>{let s=seed+1;return()=>((s=(s*9301+49297)%233280)/233280);})();
-  r=rat(S,3); S.grid[0]=r; DC.move(S,0); DC.move(S,2); DC.move(S,0); assert.strictEqual(S.hero.pos,1);
-  S.hero.sword={v:2,type:'sword',el:null}; DC.sellItem(S,'sword'); // a turn spent standing still at 1
-  assert.strictEqual(S.hero.pos,1);
-  assert.strictEqual(S.grid[4].type,'rat'); assert.strictEqual(S.grid[1],null);
+  r=rat(S,3); S.grid[0]=r; DC.move(S,3); DC.move(S,1); DC.move(S,3); assert.strictEqual(S.hero.pos,4);
+  S.hero.sword={v:2,type:'sword',el:null}; DC.sellItem(S,'sword'); // a turn spent standing still at 4
+  assert.strictEqual(S.hero.pos,4);
+  assert.strictEqual(S.grid[1].type,'rat'); assert.strictEqual(S.grid[4],null);
 }
 console.log('ok never breeds onto the hero');
 
 // Not into the room's reward, and not over another rat: boxed in, it waits.
-S=mk(); r=rat(S,2); S.grid[0]=r; S.grid[4]={uid:++S.uid,type:'coin',kind:'reward',v:0};
-DC.move(S,0); DC.move(S,2); DC.move(S,0); DC.move(S,2); // hero ends at 5; neighbours of 0 are 1 (coin) and 4 (reward)
-assert.strictEqual(S.grid[4].kind,'reward'); assert.strictEqual(r.t,0,'struck square 1 (the only target)');
+S=mk(); r=rat(S,2); S.grid[0]=r; S.grid[1]={uid:++S.uid,type:'coin',kind:'reward',v:0};
+DC.move(S,3); DC.move(S,1); DC.move(S,3); DC.move(S,1); // hero ends at 5; neighbours of 0 are 1 (reward) and 4 (coin)
+assert.strictEqual(S.grid[1].kind,'reward'); assert.strictEqual(r.t,0,'struck square 4 (the only target)');
 console.log('ok skips the reward');
 
 // A rat that slides resets its count.
-S=mk(); r=rat(S,1); S.grid[9]=r; r.rp=9; r.t=2; // one turn from breeding, below the hero
-DC.move(S,0); // hero 5 -> 1: the column slides up, the rat goes 9 -> 5
+S=mk(); r=rat(S,1); S.grid[6]=r; r.rp=6; r.t=2; // one turn from breeding, right of the hero
+DC.move(S,3); // hero 5 -> 4: the row slides left, the rat goes 6 -> 5
 assert.strictEqual(S.grid[5],r); assert.strictEqual(r.t,0,'count restarts'); assert.strictEqual(rats(S).length,1,'no breeding on the move');
 console.log('ok moving resets the count');
 

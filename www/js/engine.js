@@ -978,18 +978,26 @@
         S.grid[far] = null;
         spawned.push({ card: spawn(S, far), cell: far });
       }
-      // Stepping into the middle square (odd-by-odd boards only): the square you left is filled
-      // clockwise. The card just before it going clockwise around the middle slides in, and its
+      // Stepping into a middle square from outside the middle: the square you left is filled
+      // clockwise. The card just before it going clockwise around you slides in, and its
       // own square is then refilled by the normal slide below, so new cards still enter at the edge.
       // E.g. on 1 2 3 / 4 5 6 / 7 8 9, moving 2 -> 5 slides 1 into 2 and a new card appears at 1.
-      const mid = (w % 2 && h % 2) ? ((h - 1) / 2) * w + (w - 1) / 2 : -1;
-      const gx = fx0 - (w - 1) / 2, gy = fy0 - (h - 1) / 2; // where the gap sits relative to the middle
+      // A board with an even side has two middle squares on that side (the middle of 3x4 is 5 and 8):
+      // on 1 2 3 / 4 5 6 / 7 8 9 / 10 11 12, moving 2 -> 5 slides 1 into 2, and moving 11 -> 8 slides
+      // 12 into 11. Moving 5 -> 8 stays inside the middle, so it is the normal slide (2 slides into 5).
+      const hx0 = H.pos % w, hy0 = (H.pos / w) | 0;
+      const inMid = function (x, y) {
+        return (w % 2 ? x === (w - 1) / 2 : (x === w / 2 - 1 || x === w / 2)) &&
+               (h % 2 ? y === (h - 1) / 2 : (y === h / 2 - 1 || y === h / 2));
+      };
+      const gx = fx0 - hx0, gy = fy0 - hy0; // where the gap sits relative to you
       // Skipped when this turn left other gaps too (a scythe swing killing several monsters): two gaps
       // in one line would push a new card off the edge, so those turns refill the usual way.
       const onlyGap = S.grid.every(function (c, p) { return c || p === from || p === H.pos; });
-      if (!sell && !attacked && !swap && !S.over && onlyGap && H.pos === mid && Math.abs(gx) + Math.abs(gy) === 1) {
-        const prev = (fy0 - gx) * w + (fx0 + gy); // one step back, clockwise: above -> left, right -> above, below -> right, left -> below
-        if (!isAnchor(S.grid[prev])) { // a golem stays put; the normal slide below refills the gap instead
+      if (!sell && !attacked && !swap && !S.over && onlyGap && inMid(hx0, hy0) && !inMid(fx0, fy0) && Math.abs(gx) + Math.abs(gy) === 1) {
+        const px = fx0 + gy, py = fy0 - gx; // one step back, clockwise: above -> left, right -> above, below -> right, left -> below
+        const prev = py * w + px;
+        if (px >= 0 && px < w && py >= 0 && py < h && !isAnchor(S.grid[prev])) { // a golem stays put; the normal slide below refills the gap instead
           S.grid[from] = S.grid[prev];
           S.grid[prev] = null;
         }

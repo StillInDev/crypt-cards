@@ -35,10 +35,24 @@ S=setup(3,3,1); DC.move(S,LEFT); assert.strictEqual(S.grid[1].uid,3); assert(isN
 S=setup(5,5,7); DC.move(S,DOWN); assert.strictEqual(S.hero.pos,12);
 assert.strictEqual(S.grid[7].uid,7,'square 6 (0-based) card moved into 7'); assert.strictEqual(S.grid[6].uid,2,'card above slid down'); assert(isNew(S,1),'new card on the edge');
 
-// Boards without a single middle square (3x4, 4x4) are unchanged.
-S=setup(4,4,1); const before=S.grid.map(c=>c&&c.uid); DC.move(S,DOWN);
-assert(isNew(S,1),'4x4: new card where you left, as before');
-assert.strictEqual(S.grid[0].uid,before[0],'4x4: no clockwise shift');
+// 3x4, numbered 1 2 3 / 4 5 6 / 7 8 9 / 10 11 12. Two middle squares: 5 and 8.
+// [hero square, move, hero ends at, card that slides into the old square, where the new card appears]
+const cases34=[
+  [1,DOWN, 4, 0,0],  // 2 -> 5: 1 slides right into 2, new card at 1
+  [10,UP,  7, 11,11],// 11 -> 8: 12 slides left into 11, new card at 12
+  [3,RIGHT,4, 6,6],  // 4 -> 5: 7 slides up into 4, new card at 7
+  [5,LEFT, 4, 2,2]   // 6 -> 5: 3 slides down into 6, new card at 3
+];
+for(const [from,dir,to,slidFrom,fresh] of cases34){
+  const S=setup(3,4,from); DC.move(S,dir);
+  assert.strictEqual(S.hero.pos,to);
+  assert.strictEqual(S.grid[from].uid,slidFrom+1,'3x4: card '+(slidFrom+1)+' fills square '+(from+1));
+  assert(isNew(S,fresh),'3x4: new card at square '+(fresh+1));
+}
+// Moving between the two middle squares is the normal slide: 5 -> 8, 2 slides into 5, new card at 2.
+S=setup(3,4,4); DC.move(S,DOWN); assert.strictEqual(S.hero.pos,7); assert.strictEqual(S.grid[4].uid,2); assert(isNew(S,1)); assert.strictEqual(S.grid[0].uid,1,'3x4: 1 stays');
+// Bottom-up: 8 -> 5, 11 slides into 8, new card at 11.
+S=setup(3,4,7); DC.move(S,UP); assert.strictEqual(S.hero.pos,4); assert.strictEqual(S.grid[7].uid,11); assert(isNew(S,10));
 
 // Attacking a monster in the middle without killing it: nobody moves, nothing shifts.
 S=setup(3,3,1); S.grid[4]={uid:500,type:'ogre',kind:'monster',v:9}; S.hero.sword={v:2,type:'sword',el:null};
